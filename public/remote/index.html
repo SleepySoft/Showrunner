@@ -552,7 +552,7 @@ let modeStatus = null;
 let autostartStatus = null;
 let cacheBrief = []; // 网页片源缓存状态摘要（来自 /api/state）
 let collectionsList = [], scheduleRules = [];
-let editingColId = null;
+let editingColId = null, newCollectionId = null;
 let channelMediaPicker = null, collectionMediaPicker = null;
 
 // ---------- API ----------
@@ -1306,7 +1306,7 @@ function renderCollections() {
 $('btnColNew').onclick = async () => {
   const r = await api('/collections', { method: 'POST', body: { name: '新合集' } });
   await refreshCollectionsOnly();
-  await openColModal(r.collection.id);
+  await openColModal(r.collection.id, { isNew: true });
   const input = $('colNameInput');
   input.focus(); input.select(); // 名字直接在上面改，无需再找改名按钮
 };
@@ -1330,10 +1330,12 @@ $('btnColImport').onclick = async () => {
   }
 };
 
-async function openColModal(id) {
+async function openColModal(id, { isNew = false } = {}) {
   editingColId = id;
+  newCollectionId = isNew ? id : null;
   collectionMediaPicker = null;
-  $('colClose').textContent = '确认并完成';
+  $('colClose').textContent = isNew ? '创建合集' : '确认并完成';
+  $('colCancel').textContent = isNew ? '取消创建' : '放弃未确认选择';
   $('colModal').classList.add('show');
   await renderColModal();
 }
@@ -1381,7 +1383,7 @@ async function renderColModal() {
     emptyText: '片库为空',
     onCommit: ids => api(`/collections/${c.id}/local-items`, { method: 'PUT', body: { mediaIds: ids } }),
     onSelectionChange: (count, changed) => {
-      $('colClose').textContent = changed ? `确认更新（${count} 个文件）` : '确认并完成';
+      $('colClose').textContent = changed ? `确认更新（${count} 个文件）` : (newCollectionId ? '创建合集' : '确认并完成');
     }
   });
 }
@@ -1430,13 +1432,29 @@ $('colClose').onclick = async () => {
     $('colClose').disabled = false;
     if (!ok) return;
   }
+  newCollectionId = null; // 确认后保留新合集；取消创建分支会将它删除
   $('colModal').classList.remove('show');
   collectionMediaPicker = null;
   await refreshCollectionsOnly();
 };
-$('colCancel').onclick = () => {
-  collectionMediaPicker = null;
-  $('colModal').classList.remove('show');
+$('colCancel').onclick = async () => {
+  if (!newCollectionId) {
+    collectionMediaPicker = null;
+    $('colModal').classList.remove('show');
+    return;
+  }
+  $('colCancel').disabled = true;
+  try {
+    await api('/collections/' + newCollectionId, { method: 'DELETE' });
+    newCollectionId = null;
+    collectionMediaPicker = null;
+    $('colModal').classList.remove('show');
+    await refreshCollectionsOnly();
+  } catch (e) {
+    alert('取消创建失败：' + e.message);
+  } finally {
+    $('colCancel').disabled = false;
+  }
 };
 
 // ---------- 时刻表 ----------

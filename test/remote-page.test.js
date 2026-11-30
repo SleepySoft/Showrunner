@@ -29,3 +29,13 @@ test('本地选择器显示可取消的已选清单，完整片库始终随后�
   assert.ok(selected < library && library < tree);
   assert.match(html, /remove\.onclick = \(\) => \{ selected\.delete\(String\(item\.id\)\); refreshChecks\(\); \}/);
 });
+
+test('新建合集可取消创建，已有合集仍只放弃未确认选择', () => {
+  assert.match(html, /openColModal\(r\.collection\.id, \{ isNew: true \}\)/);
+  assert.match(html, /newCollectionId = isNew \? id : null/);
+  assert.match(html, /\$\('colCancel'\)\.textContent = isNew \? '取消创建' : '放弃未确认选择'/);
+  const cancel = html.indexOf("$('colCancel').onclick");
+  const cancelBody = html.slice(cancel);
+  assert.match(cancelBody, /if \(!newCollectionId\)[\s\S]*?classList\.remove\('show'\)[\s\S]*?return;/);
+  assert.match(cancelBody, /api\('\/collections\/' \+ newCollectionId, \{ method: 'DELETE' \}\)/);
+});

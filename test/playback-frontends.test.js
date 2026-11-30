@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('events');
+const fs = require('fs');
 const path = require('path');
 const { PlayableSourceResolver } = require('../src/playback/source-resolver');
 const { MpvFrontend } = require('../src/playback/mpv');
@@ -34,6 +35,13 @@ test('PlayableSourceResolver 只解析片库登记文件和 ready 缓存', () =>
   assert.equal(resolver.resolve({ type: 'local', mediaId: 'missing' }, 'mpv').status, 'error');
   assert.equal(resolver.resolve({ type: 'web', url: 'busy' }, 'mpv').progress, 42);
   assert.deepEqual(resolver.resolve({ type: 'web', url: 'ready' }, 'mpv').source, { kind: 'file', uri: cachePath, trusted: true });
+});
+
+test('mpv 屏蔽左键双击切换全屏，保留单击确认和右键菜单', () => {
+  const conf = fs.readFileSync(path.join(__dirname, '../src/playback/mpv-input.conf'), 'utf8');
+  assert.match(conf, /^MBTN_LEFT_DBL ignore$/m);
+  assert.match(conf, /^MBTN_LEFT script-message showrunner-input confirm$/m);
+  assert.match(conf, /^MBTN_RIGHT script-message showrunner-input menu$/m);
 });
 
 test('MpvFrontend 使用受控参数和 IPC，拒绝任意路径', async () => {

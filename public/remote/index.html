@@ -105,6 +105,12 @@
     margin-left: 28px; padding: 6px 4px; border-bottom: 1px solid var(--line);
   }
   .media-tree .tree-file.selected { background: rgba(37, 99, 235, .10); }
+  .tree-section-title { margin: 12px 0 6px; color: var(--sub); font-size: 13px; font-weight: 600; }
+  .tree-selected { margin: 8px 0 12px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; }
+  .tree-selected-list { max-height: 180px; overflow-y: auto; }
+  .tree-selected-row { display: flex; align-items: center; gap: 8px; min-height: 38px; border-top: 1px solid var(--line); }
+  .tree-selected-row .tree-selected-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tree-selected-row button { width: 30px; height: 30px; border: none; background: none; color: var(--danger); cursor: pointer; flex-shrink: 0; }
   .media-tree .tree-file .tree-name { flex: 1; min-width: 0; }
   .media-tree .tree-file .tree-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .media-tree .tree-file .tree-meta { color: var(--sub); font-size: 11px; margin-top: 2px; }
@@ -525,8 +531,8 @@
         <input id="colLinkInput" type="url" placeholder="贴链接加入合集…" inputmode="url">
         <button id="btnColAddLink">添加</button>
       </div>
-      <div id="colPickLocal"></div>
       <div id="colItems"></div>
+      <div id="colPickLocal"></div>
     </div>
     <div class="sheet-foot">
       <button id="btnColMode">🔁 顺序播</button>
@@ -1124,6 +1130,7 @@ function renderMediaTree(container, items, options = {}) {
   const wrapper = document.createElement('div');
   wrapper.className = 'media-tree';
   let selectedLabel = null;
+  let selectedPanel = null, selectedList = null, selectedTitle = null;
 
   const hasChanges = () => selected.size !== initial.size || [...selected].some(id => !initial.has(id));
 
@@ -1143,6 +1150,20 @@ function renderMediaTree(container, items, options = {}) {
       d.input.indeterminate = count > 0 && count < d.ids.length;
     }
     if (selectedLabel) selectedLabel.textContent = `当前选中 ${selected.size} 个文件${hasChanges() ? '（待确认）' : ''}`;
+    if (selectedPanel) {
+      const chosen = items.filter(item => selected.has(String(item.id)));
+      selectedPanel.style.display = chosen.length ? '' : 'none';
+      selectedTitle.textContent = `已选本地文件（${chosen.length}）`;
+      selectedList.innerHTML = '';
+      for (const item of chosen) {
+        const row = document.createElement('div'); row.className = 'tree-selected-row';
+        const name = document.createElement('span'); name.className = 'tree-selected-name';
+        name.textContent = item.title; name.title = item.relPath || item.title;
+        const remove = document.createElement('button'); remove.textContent = '✕'; remove.title = '取消选择';
+        remove.onclick = () => { selected.delete(String(item.id)); refreshChecks(); };
+        row.append(name, remove); selectedList.appendChild(row);
+      }
+    }
     options.onSelectionChange?.(selected.size, hasChanges());
   };
 
@@ -1166,6 +1187,15 @@ function renderMediaTree(container, items, options = {}) {
     selectedLabel = document.createElement('span'); selectedLabel.textContent = '当前选中 0 个文件';
     const hint = document.createElement('span'); hint.textContent = '已加入的文件会预先勾选；增减只在确认后生效';
     bar.append(selectedLabel, hint); container.appendChild(bar);
+
+    selectedPanel = document.createElement('section'); selectedPanel.className = 'tree-selected';
+    selectedTitle = document.createElement('div'); selectedTitle.className = 'tree-section-title';
+    selectedList = document.createElement('div'); selectedList.className = 'tree-selected-list';
+    selectedPanel.append(selectedTitle, selectedList); container.appendChild(selectedPanel);
+
+    const libraryTitle = document.createElement('div');
+    libraryTitle.className = 'tree-section-title'; libraryTitle.textContent = '本地影片库';
+    container.appendChild(libraryTitle);
   }
 
   if (!items.length) {
@@ -1319,7 +1349,7 @@ async function renderColModal() {
   $('btnColMode').title = c.mode === 'random' ? '当前为随机抽（不重复），点击切换为顺序播' : '当前为顺序播，点击切换为随机抽';
 
   const box = $('colItems');
-  box.innerHTML = c.items.length ? '<div style="font-size:13px;color:var(--sub);margin:10px 0 6px">剧集列表</div>' : '<div class="empty">合集为空<br>从片库挑或贴链接加入剧集</div>';
+  box.innerHTML = c.items.length ? `<div class="tree-section-title">已选内容（${c.items.length}）</div>` : '<div class="empty">合集为空<br>从片库挑或贴链接加入剧集</div>';
   c.items.forEach((it, i) => {
     const div = document.createElement('div');
     div.className = 'item';
